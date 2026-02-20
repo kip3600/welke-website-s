@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Mijn Linken</title>
+  <meta name="description" content="Eenvoudige link startpagina met zoeken, tags en import/export.">
+  <style>
+    :root{
+      --bg:#0b1020; --panel:#0f172a; --panel2:#111c33; --ring:#25324d;
+      --text:#e5e7eb; --muted:#94a3b8; --accent:#38bdf8; --ok:#22c55e; --warn:#f59e0b; --danger:#ef4444;
+    }
+    *{box-sizing:border-box}
+    html,body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,Segoe UI,Roboto,Arial,sans-serif}
+    header{max-width:960px;margin:0 auto;padding:18px 14px 10px;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+    .brand{display:flex;gap:12px;align-items:center}
+    .logo{width:40px;height:40px;border-radius:10px;background:linear-gradient(135deg,#1e293b,#0ea5e9);box-shadow:0 4px 16px rgba(14,165,233,.3)}
+    h1{margin:0;font-size:clamp(18px,3.4vw,26px)}
+    .subtitle{color:var(--muted);font-size:13px}
+    .actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+    .input, .btn{
+      background:var(--panel);color:var(--text);border:1px solid var(--ring);border-radius:10px;
+      padding:10px 12px;outline:none;
+    }
+    .input{min-width:220px}
+    .btn{cursor:pointer}
+    .btn:hover{background:var(--panel2)}
+    .btn.primary{border-color:#1c6ca8;background:#0f2338}
+    .btn.warn{border-color:#5e430b;background:#201607}
+    .btn.danger{border-color:#5c1f1f;background:#220c0c}
+    main{max-width:960px;margin:10px auto 60px;padding:0 14px}
+    .filters{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+    .tag{font-size:12px;background:#0e1529;border:1px solid #1b2742;color:#cbd5e1;padding:6px 8px;border-radius:999px;cursor:pointer}
+    .tag.active{background:#0b2540;border-color:#1f3b5c;color:#e6f3ff;box-shadow:0 0 0 2px rgba(56,189,248,.2) inset}
+    .list{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+    .card{background:var(--panel);border:1px solid var(--ring);border-radius:12px;padding:12px;display:flex;gap:10px;align-items:flex-start}
+    .favicon{width:24px;height:24px;border-radius:4px;background:#0c1326;display:grid;place-items:center;font-size:14px}
+    .meta{flex:1;min-width:0}
+    .title{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .url{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+    .chip{font-size:11px;background:#0c1428;border:1px solid #1c2a4b;color:#c9d6e7;padding:2px 6px;border-radius:999px}
+    .row-actions{display:flex;gap:6px;margin-top:8px}
+    .small{padding:6px 8px;border-radius:8px;font-size:12px}
+    footer{max-width:960px;margin:24px auto;padding:0 14px;color:var(--muted);font-size:13px;text-align:center}
+    /* Modal */
+    .overlay{position:fixed;inset:0;display:none;background:rgba(0,0,0,.6);backdrop-filter:blur(2px);align-items:center;justify-content:center;padding:18px;z-index:50}
+    .overlay.open{display:flex}
+    .modal{background:#0c1126;border:1px solid #2b3a59;border-radius:14px;max-width:720px;width:100%;display:flex;flex-direction:column;overflow:hidden}
+    .modal header,.modal footer{padding:10px 12px;border-bottom:1px solid #26334f;display:flex;align-items:center;justify-content:space-between;gap:8px}
+    .modal footer{border-bottom:none;border-top:1px solid #26334f;justify-content:flex-end}
+    .modal .body{padding:12px}
+    .form{display:grid;gap:10px}
+    .label{font-size:13px;color:#c7d2fe}
+    .hint{font-size:12px;color:var(--muted)}
+    textarea.input{min-height:160px;font-family:ui-monospace,Consolas,Menlo,monospace}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="logo" aria-hidden="true"></div>
+      <div>
+        <h1>Mijn Linken</h1>
+        <div class="subtitle">Voeg je links toe met + Link</div>
+      </div>
+    </div>
+    <div class="actions">
+      <input id="q" class="input" type="search" placeholder="Zoek (titel, tag, domein)..." aria-label="Zoek">
+      <button id="add" class="btn primary">+ Link</button>
+      <button id="export" class="btn">⬇️ Export</button>
+      <button id="import" class="btn">⬆️ Import</button>
+      <button id="reset" class="btn danger">🗑️ Reset</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="filters" id="filters" aria-label="Categorieën"></div>
+    <section id="list" class="list" aria-live="polite"></section>
+  </main>
+
+  <footer>
+    Nog geen links — klik op <b>+ Link</b> om te beginnen!
+  </footer>
+
+  <!-- Modal -->
+  <div class="overlay" id="overlay" role="dialog" aria-modal="true">
+    <div class="modal" id="modal">
+      <header>
+        <div id="modalTitle">Link toevoegen</div>
+        <button id="closeModal" class="btn small">✖️</button>
+      </header>
+      <div class="body" id="modalBody"></div>
+      <footer id="modalFooter"></footer>
+    </div>
+  </div>
+
+  <script>
+    // ===== LEGE START =====
+    const STORE_KEY = "mijn_linken_store_v1";
+    let links = []; // <-- LEEG!
+
+    function saveStore(){ localStorage.setItem(STORE_KEY, JSON.stringify(links)); }
+    function loadStore(){
+      const raw = localStorage.getItem(STORE_KEY);
+      if (!raw) return [];
+      return JSON.parse(raw);
+    }
+    links = loadStore();
+
+    // ======= IDENTIEKE FUNCTIES ALS VORIGE VERSIE =======
+    const listEl = document.getElementById('list');
+    const filtersEl = document.getElementById('filters');
+    const qEl = document.getElementById('q');
+    const overlay = document.getElementById('overlay');
+    const modalTitle = document.getElementById('modalTitle');
+    const modalBody = document.getElementById('modalBody');
+    const modalFooter = document.getElementById('modalFooter');
+    let activeTag = null;
+
+    function uniq(a){ return [...new Set(a)]; }
+    function getDomain(url){ try{ return new URL(url).hostname.replace(/^www\./,''); }catch{return url;} }
+
+    function collectTags(list){ return uniq(list.flatMap(x=>x.tags||[])).sort(); }
+
+    function renderFilters(){
+      filtersEl.innerHTML = '';
+      const all = document.createElement('button');
+      all.className = 'tag' + (activeTag===null?' active':'');
+      all.textContent = 'Alles';
+      all.onclick = ()=>{activeTag=null; render();};
+      filtersEl.append(all);
+
+      collectTags(links).forEach(tag=>{
+        const b = document.createElement('button');
+        b.className = 'tag' + (activeTag===tag?' active':'');
+        b.textContent = '#'+tag;
+        b.onclick = ()=>{activeTag = (activeTag===tag?null:tag); render();};
+        filtersEl.append(b);
+      });
+    }
+
+    function createCard(item){
+      const card = document.createElement('article');
+      card.className = 'card';
+
+      const fav = document.createElement('div');
+      fav.className = 'favicon';
+      fav.textContent = item.emoji || '🔗';
+
+      const meta = document.createElement('div');
+      meta.className = 'meta';
+
+      const title = document.createElement('div');
+      title.className = 'title';
+      const a = document.createElement('a');
+      a.href = item.url;
+      a.textContent = item.title;
+      a.target="_blank";
+      meta.append(title);
+      title.append(a);
+
+      const url = document.createElement('div');
+      url.className = 'url';
+      url.textContent = getDomain(item.url);
+      meta.append(url);
+
+      const chips = document.createElement('div');
+      chips.className='chips';
+      (item.tags||[]).forEach(t=>{
+        const c = document.createElement('span');
+        c.className = 'chip';
+        c.textContent = '#'+t;
+        chips.append(c);
+      });
+      meta.append(chips);
+
+      const row = document.createElement('div');
+      row.className='row-actions';
+      const edit = document.createElement('button');
+      edit.className='btn small';
+      edit.textContent='✏️';
+      edit.onclick=()=>openEdit(item);
+
+      const del = document.createElement('button');
+      del.className='btn small danger';
+      del.textContent='🗑️';
+      del.onclick=()=>{
+        if(!confirm("Verwijderen?")) return;
+        links = links.filter(x=>x.id!==item.id);
+        saveStore(); render();
+      };
+
+      row.append(edit, del);
+      meta.append(row);
+
+      card.append(fav, meta);
+      return card;
+    }
+
+    function filterList(){
+      const t = qEl.value.trim().toLowerCase();
+      return links.filter(item=>{
+        const m1 = activeTag ? (item.tags||[]).includes(activeTag) : true;
+        const m2 = item.title.toLowerCase().includes(t) || item.url.toLowerCase().includes(t);
+        return m1 && (t=='' || m2);
+      });
+    }
+
+    function renderList(list){
+      listEl.innerHTML='';
+      if(list.length===0){
+        listEl.innerHTML='<div class="hint">Nog geen links...</div>';
+        return;
+      }
+      list.forEach(item=>listEl.append(createCard(item)));
+    }
+
+    function render(){ renderFilters(); renderList(filterList()); }
+
+    // ========== MODAL ==========
+    function openModal(t, body, footer){
+      modalTitle.textContent=t;
+      modalBody.innerHTML='';
+      modalBody.append(body);
+      modalFooter.innerHTML='';
+      if(footer) modalFooter.append(footer);
+      overlay.classList.add('open');
+    }
+    function closeModal(){ overlay.classList.remove('open'); }
+
+    document.getElementById('closeModal').onclick=closeModal;
+    overlay.onclick=(e)=>{ if(e.target===overlay) closeModal(); };
+
+    // ===== ADD & EDIT =====
+    function linkForm(existing){
+      const w = document.createElement('div');
+      w.className='form';
+
+      const fTitle = document.createElement('input');
+      fTitle.className='input';
+      fTitle.placeholder='Titel';
+      fTitle.value=existing?.title||'';
+
+      const fUrl = document.createElement('input');
+      fUrl.className='input';
+      fUrl.placeholder='URL';
+      fUrl.value=existing?.url||'';
+
+      const fTags = document.createElement('input');
+      fTags.className='input';
+      fTags.placeholder='tags, gescheiden door komma';
+      fTags.value=existing?.tags?.join(',')||'';
+
+      const fEmoji = document.createElement('input');
+      fEmoji.className='input';
+      fEmoji.placeholder='Emoji (optioneel)';
+      fEmoji.value=existing?.emoji||'';
+
+      w.append(fTitle,fUrl,fTags,fEmoji);
+
+      const save = document.createElement('button');
+      save.className='btn primary';
+      save.textContent=existing?'Opslaan':'Toevoegen';
+      save.onclick=()=>{
+        const entry={
+          id: existing?.id || crypto.randomUUID(),
+          title: fTitle.value.trim(),
+          url: fUrl.value.trim(),
+          tags: fTags.value.split(',').map(s=>s.trim()).filter(Boolean),
+          emoji: fEmoji.value.trim() || undefined
+        };
+        if(existing){
+          links = links.map(x=>x.id===existing.id ? entry : x);
+        } else {
+          links.unshift(entry);
+        }
+        saveStore(); closeModal(); render();
+      };
+
+      const footer = document.createElement('div');
+      footer.append(save);
+      return {body:w, footer};
+    }
+
+    function openAdd(){
+      const {body,footer} = linkForm(null);
+      openModal("Link toevoegen",body,footer);
+    }
+    function openEdit(item){
+      const {body,footer} = linkForm(item);
+      openModal("Link bewerken",body,footer);
+    }
+
+    // ===== Buttons =====
+    document.getElementById('add').onclick=openAdd;
+    document.getElementById('reset').onclick=()=>{
+      if(!confirm("Alles wissen?")) return;
+      links=[]; saveStore(); render();
+    };
+    document.getElementById('export').onclick=()=>{
+      const data = JSON.stringify(links,null,2);
+      navigator.clipboard.writeText(data);
+      alert("JSON gekopieerd!");
+    };
+    document.getElementById('import').onclick=()=>{
+      const raw = prompt("Plak JSON:");
+      if(!raw) return;
+      try{
+        const data = JSON.parse(raw);
+        if(!Array.isArray(data)) throw 0;
+        links=data; saveStore(); render();
+      }catch{
+        alert("Ongeldige JSON.");
+      }
+    };
+
+    qEl.oninput=render;
+
+    // Start
+    render();
+  </script>
+</body>
+</html>
